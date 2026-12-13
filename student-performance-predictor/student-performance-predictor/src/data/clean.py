@@ -55,3 +55,4 @@ if __name__ == "__main__":
     print(f"rows: {len(data)}  students: {data['student_id'].nunique()}  "
           f"fail: {int(data['fail'].sum())}")
     print(f"G3 = 0 rows kept: {int((data['G3'] == 0).sum())}")
+

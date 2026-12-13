@@ -1,0 +1,158 @@
+"""Page 2 · Class overview (W2).
+
+A teacher uploads a class list and sees who needs help first. The ranking numbers
+on this page are EXAMPLES for now. Sophal connects the real ranking in W5 by
+changing one function, `rank_students()`.
+
+Run the whole app with:  streamlit run app/app.py
+"""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+# Streamlit runs this file directly, so make `import src...` work (two folders up).
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.config import feature_columns, model_paths  # noqa: E402
+from src.data.split import load_processed  # noqa: E402
+
+st.set_page_config(page_title="Class overview", layout="wide")
+
+AT_RISK = 0.5  # chance of failing that counts as "at risk" (same rule as T19)
+
+
+def risk_label(p_fail):
+    """T19 labels: high >= 50%, medium 25-50%, low < 25%."""
+    if p_fail >= 0.5:
+        return "high"
+    if p_fail >= 0.25:
+        return "medium"
+    return "low"
+
+
+@st.cache_data
+def template_csv():
+    """A fill-in CSV with the model input columns (no answers, no ids)."""
+    df = load_processed()
+    columns = [c for c in df.columns if c not in feature_columns(with_grades=False)]
+    return df[columns].head(2).to_csv(index=False).encode("utf-8")
+
+
+def read_upload(uploaded):
+    """Read an uploaded CSV, accepting both ';' (dataset style) and ',' separators."""
+    df = pd.read_csv(uploaded, sep=None, engine="python")
+    if "subject" not in df.columns:
+        raise ValueError("The CSV needs a 'subject' column (portuguese or math).")
+    return df
+
+
+def example_students():
+    """Six made-up students so the screen is usable before W5 connects the models."""
+    rows = [
+        ("S01", "math", 12, 2, 7.8, 0.82),
+        ("S02", "math", 4, 1, 9.4, 0.61),
+        ("S03", "portuguese", 6, 0, 12.1, 0.27),
+        ("S04", "math", 2, 0, 11.6, 0.41),
+        ("S05", "portuguese", 0, 0, 15.2, 0.08),
+        ("S06", "portuguese", 1, 0, 14.0, 0.09),
+    ]
+    df = pd.DataFrame(
+        rows,
+        columns=["student", "subject", "absences", "failures", "grade", "p_fail"],
+    )
+    df["risk"] = df["p_fail"].map(risk_label)
+    return df.sort_values("p_fail", ascending=False, ignore_index=True)
+
+
+def rank_students(students):
+    """Turn a class table into a ranked table with grade, chance of failing and risk.
+
+    W2: example rows when nothing is uploaded; uploaded rows are shown as they are.
+    W5 (Sophal): replace the body with
+        from src.features.ranking import rank_class
+        return rank_class(students)
+    """
+    if students is None:
+        return example_students()
+    return students.reset_index(drop=True)
+
+
+def summary_cards(table):
+    """Three cards: number of students, number at risk, model used."""
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Students", len(table))
+
+    if "p_fail" in table.columns:
+        at_risk = int((table["p_fail"] >= AT_RISK).sum())
+        share = f"{at_risk / len(table):.0%} of the class" if len(table) else None
+        c2.metric("At risk", at_risk, delta=share, delta_color="off")
+    else:
+        c2.metric(
+            "At risk",
+            "—",
+            help="The real ranking connects in W5 (Sophal), once models are trained.",
+        )
+
+    grade_model, passfail_model = model_paths(False)
+    trained = grade_model.exists() and passfail_model.exists()
+    c3.metric(
+        "Model used",
+        "Linear Regression + Logistic Regression",
+        help=(
+            "Models are trained (Parts 3-4)."
+            if trained
+            else "Models are not trained yet (Parts 3-4); the table shows example numbers."
+        ),
+    )
+
+
+def main():
+    st.title("Class overview")
+    st.caption(
+        "Upload a class list to see who needs help first. "
+        "A prediction is a signal for the teacher, never a decision about a student."
+    )
+
+    upload_col, template_col = st.columns([3, 1])
+    with upload_col:
+        uploaded = st.file_uploader("Class list (CSV)", type="csv")
+    with template_col:
+        st.write("")
+        st.download_button(
+            "Download template",
+            data=template_csv(),
+            file_name="class_template.csv",
+            mime="text/csv",
+        )
+
+    students = None
+    if uploaded is not None:
+        try:
+            students = read_upload(uploaded)
+        except (ValueError, pd.errors.ParserError) as exc:
+            st.error(f"Could not read the CSV: {exc}")
+            st.stop()
+
+    table = rank_students(students)
+    summary_cards(table)
+
+    st.subheader("Ranked students")
+    if students is None:
+        st.caption(
+            "Example data — the real ranking connects in W5 (Sophal)."
+        )
+    else:
+        st.info(
+            "Your CSV was read successfully. Predictions for each student "
+            "connect in W5; for now the uploaded rows are shown unchanged."
+        )
+
+    st.dataframe(table, width="stretch", hide_index=True)
+
+
+main()
