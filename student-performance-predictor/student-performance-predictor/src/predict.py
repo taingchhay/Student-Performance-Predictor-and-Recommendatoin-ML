@@ -10,6 +10,7 @@ from functools import lru_cache
 import joblib
 import numpy as np
 import pandas as pd
+import streamlit as st
 
 from src.config import PASS_MARK, TARGET_FAIL, TARGET_GRADE, model_paths
 from src.data.split import load_processed
@@ -31,8 +32,12 @@ def typical_values():
     return typical
 
 
+@st.cache_resource
 def load_models(with_grades=False):
-    """Load the saved grade and pass/fail models for one version.
+    """Load the saved grade and pass/fail models for one version (W1).
+
+    Cached with @st.cache_resource so both app pages load each model only once,
+    instead of re-reading the .joblib files on every rerun.
 
     with_grades=True -> the mid-term models, trained with G1 and G2.
     with_grades=False -> the early-warning models, trained without them.
