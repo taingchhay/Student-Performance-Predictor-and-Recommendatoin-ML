@@ -167,3 +167,44 @@ def test_class_overview_ranks_an_upload_with_models(tmp_path, monkeypatch):
     assert list(ranked["student"]) == ["Dara", "Bopha"]
     assert ranked["p_fail"].is_monotonic_decreasing
     assert {"risk", "grade"} <= set(ranked.columns)
+
+
+# ---------- W6 Check one student screen ----------
+
+BOX_TITLES = ["Why: main risk factors", "Recommendations", "Similar students who passed usually"]
+
+
+def _check_one_student(monkeypatch, models_dir, save_models):
+    """Run app/app.py, click Predict, and return the page text."""
+    import joblib
+    from streamlit.testing.v1 import AppTest
+    from src import config
+    from src.predict import load_models
+    from src.features.practice import practice_models
+
+    monkeypatch.setattr(config, "MODELS_DIR", models_dir)   # never touch the real models/
+    if save_models:
+        grade_model, passfail_model = practice_models(False)
+        grade_path, passfail_path = config.model_paths(False)
+        joblib.dump(grade_model, grade_path)
+        joblib.dump(passfail_model, passfail_path)
+    load_models.clear()               # forget models cached by other tests
+    monkeypatch.setattr("src.predict.predict_student",
+                        lambda details, with_grades=False: {"grade": 8.0, "fail": True, "p_fail": 0.7})
+
+    app_file = Path(__file__).resolve().parents[1] / "app" / "app.py"
+    at = AppTest.from_file(str(app_file), default_timeout=60).run()
+    at.button[0].click().run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+
+
+def test_check_one_student_hides_smart_boxes_without_models(tmp_path, monkeypatch):
+    text = _check_one_student(monkeypatch, tmp_path, save_models=False)
+    assert not any(title in text for title in BOX_TITLES)
+
+
+def test_check_one_student_shows_three_smart_boxes_with_models(tmp_path, monkeypatch):
+    text = _check_one_student(monkeypatch, tmp_path, save_models=True)
+    assert all(title in text for title in BOX_TITLES)
+    assert "These are links in the data, not promises." in text

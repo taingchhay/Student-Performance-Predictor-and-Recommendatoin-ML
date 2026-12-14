@@ -1,4 +1,4 @@
-"""Page 1 · Check one student (W3 form, W4 result cards).
+"""Page 1 · Check one student (W3 form, W4 result cards, W6 smart boxes).
 
 Run with:  streamlit run app/app.py
 
@@ -16,8 +16,16 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+# ...and `import components...` (this folder; not `app.components`, because this
+# file has the same name as the folder)
+APP_DIR = ROOT / "app"
+if str(APP_DIR) not in sys.path:
+    sys.path.insert(1, str(APP_DIR))
 
-from src.predict import PredictionModelError, predict_student  # noqa: E402
+from components.smart_boxes import show_smart_boxes  # noqa: E402
+from src.data.split import load_processed  # noqa: E402
+from src.features.common import typical_values  # noqa: E402
+from src.predict import PredictionModelError, load_models, predict_student  # noqa: E402
 
 SUBJECTS = {"Portuguese": "portuguese", "Math": "math"}
 SCHOOLS = {"GP (Gabriel Pereira)": "GP", "MS (Mousinho da Silveira)": "MS"}
@@ -161,6 +169,28 @@ def result_cards(result):
         st.warning("At risk: talk with this student this week.")
 
 
+@st.cache_data
+def reference_data():
+    """Processed data and the typical answer per column, read once (W6)."""
+    reference = load_processed()
+    return reference, typical_values(reference)
+
+
+def smart_boxes(details, mid_term):
+    """W6 (Sophal): main risk factors, recommendations, similar students who passed.
+
+    Extra help under the result cards. Shown only when the saved pass/fail model
+    can be loaded; otherwise the result cards (and their error message) stay alone.
+    """
+    try:
+        _, passfail_model = load_models(mid_term)
+    except (FileNotFoundError, PredictionModelError):
+        return
+    reference, typical = reference_data()
+    st.divider()
+    show_smart_boxes(details, passfail_model, reference, typical)
+
+
 def main():
     st.title("Student Performance Predictor")
     st.caption(
@@ -178,6 +208,7 @@ def main():
             st.error(MODEL_ERROR)
         else:
             result_cards(result)
+            smart_boxes(details, mid_term)
 
 
 main()
