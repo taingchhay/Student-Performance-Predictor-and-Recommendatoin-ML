@@ -8,7 +8,8 @@ These are links in the data, not promises.
 import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
-from src.features.common import NOT_INPUTS, make_preprocessor, make_rows, value_words
+from src.data.preprocess import make_preprocessor
+from src.features.common import NOT_INPUTS, make_rows, value_words
 
 # Columns NOT used to measure how similar two students are
 _SKIP = NOT_INPUTS + ["G1", "G2", "subject"]

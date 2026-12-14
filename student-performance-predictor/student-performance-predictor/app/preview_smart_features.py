@@ -6,20 +6,22 @@ Uses the practice model (src/features/practice.py), so the numbers are NOT real.
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+APP_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(APP_DIR.parent))   # for `import src...`
+sys.path.insert(1, str(APP_DIR))          # for `import components...`
 
 import streamlit as st
 
-from app.components.smart_boxes import (ranking_summary_cards, ranking_table,
-                                        show_smart_boxes)
+from components.smart_boxes import ranking_summary_cards, ranking_table, show_smart_boxes
+from src.data.split import load_processed
 from src.features.common import typical_values
-from src.features.practice import practice_data, practice_models
+from src.features.practice import practice_models
 from src.features.ranking import rank_class
 
 st.set_page_config(page_title="Smart features preview", layout="wide")
 st.warning("TEMPORARY preview with the practice model. Numbers are not real.")
 
-reference = practice_data()
+reference = load_processed()
 typical = typical_values(reference)
 grade_model, passfail_model = practice_models(False)
 

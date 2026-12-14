@@ -9,11 +9,11 @@ Every feature receives the things it needs as arguments:
 """
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-# Columns that are never model inputs
-NOT_INPUTS = ["G3", "fail", "student_id"]
+from src.config import DROP_ALWAYS
+
+# Columns that are never model inputs (G3, fail, student_id)
+NOT_INPUTS = DROP_ALWAYS
 
 # Risk groups for the chance of failing
 HIGH_RISK = 0.50
@@ -173,17 +173,3 @@ def answer_text(col, value):
     """Question and answer in one line, e.g. 'Plans to go to university: no'."""
     return f"{LABELS.get(col, col)}: {value_words(col, value)}"
 
-
-def make_preprocessor(X):
-    """Scale number columns and one-hot encode text columns.
-
-    Same recipe as Rayu's src/data/preprocess.py (T09). Only used for the
-    similar-students search, which needs its own preprocessing fitted on the
-    students who passed in one subject.
-    """
-    text_cols = X.select_dtypes(exclude="number").columns
-    num_cols = X.select_dtypes(include="number").columns
-    return ColumnTransformer([
-        ("num", StandardScaler(), num_cols),
-        ("text", OneHotEncoder(drop="if_binary", handle_unknown="ignore"), text_cols),
-    ])
