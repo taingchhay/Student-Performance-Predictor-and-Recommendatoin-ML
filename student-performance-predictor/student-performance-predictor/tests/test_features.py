@@ -1,7 +1,7 @@
 """Tests for the Part 5 smart features. Run from the project root: pytest tests/test_features.py
 
-TEMPORARY: the fixture uses the practice model. When the real parts are merged,
-change the `setup` fixture to use load_models() and data/processed/students_clean.csv.
+The data is the real processed table. TEMPORARY: the models are the practice
+models. When the saved models exist, change the `setup` fixture to use load_models().
 """
 import sys
 from pathlib import Path
@@ -23,8 +23,9 @@ AT_RISK = {"subject": "math", "school": "MS", "studytime": 1, "failures": 2,
 
 @pytest.fixture(scope="module")
 def setup():
-    from src.features.practice import practice_data, practice_models
-    reference = practice_data()
+    from src.data.split import load_processed
+    from src.features.practice import practice_models
+    reference = load_processed()
     grade_model, passfail_model = practice_models(False)
     return {"reference": reference, "typical": typical_values(reference),
             "grade_model": grade_model, "passfail_model": passfail_model}
@@ -123,3 +124,87 @@ def test_describe_gives_up_to_three_sentences(setup):
     sentences = describe(neighbours, AT_RISK)
     assert 1 <= len(sentences) <= 3
     assert all(isinstance(s, str) and s for s in sentences)
+
+
+# ---------- W5 class overview screen ----------
+
+CLASS_CSV = "name;subject;failures;absences;higher\nDara;math;3;20;no\nBopha;portuguese;0;0;yes\n"
+
+
+def _class_overview_page():
+    """Load app/pages/class_overview.py as a module (Streamlit runs in bare mode)."""
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "app" / "pages" / "class_overview.py"
+    spec = importlib.util.spec_from_file_location("class_overview", path)
+    page = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(page)
+    return page
+
+
+def test_class_overview_without_models_shows_the_upload_unchanged(tmp_path, monkeypatch):
+    import io
+    from src import config
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)   # an empty models folder
+    page = _class_overview_page()
+    table = page.rank_students(page.read_upload(io.StringIO(CLASS_CSV)))
+    assert "p_fail" not in table.columns and len(table) == 2
+
+
+def test_class_overview_ranks_an_upload_with_models(tmp_path, monkeypatch):
+    import io
+    import joblib
+    from src import config
+    from src.features.practice import practice_models
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)   # never touch the real models/
+    grade_model, passfail_model = practice_models(False)
+    grade_path, passfail_path = config.model_paths(False)
+    joblib.dump(grade_model, grade_path)
+    joblib.dump(passfail_model, passfail_path)
+
+    page = _class_overview_page()
+    page.load_models.clear()          # forget models cached by other tests
+    ranked = page.rank_students(page.read_upload(io.StringIO(CLASS_CSV)))
+    assert list(ranked["student"]) == ["Dara", "Bopha"]
+    assert ranked["p_fail"].is_monotonic_decreasing
+    assert {"risk", "grade"} <= set(ranked.columns)
+
+
+# ---------- W6 Check one student screen ----------
+
+BOX_TITLES = ["Why: main risk factors", "Recommendations", "Similar students who passed usually"]
+
+
+def _check_one_student(monkeypatch, models_dir, save_models):
+    """Run app/app.py, click Predict, and return the page text."""
+    import joblib
+    from streamlit.testing.v1 import AppTest
+    from src import config
+    from src.predict import load_models
+    from src.features.practice import practice_models
+
+    monkeypatch.setattr(config, "MODELS_DIR", models_dir)   # never touch the real models/
+    if save_models:
+        grade_model, passfail_model = practice_models(False)
+        grade_path, passfail_path = config.model_paths(False)
+        joblib.dump(grade_model, grade_path)
+        joblib.dump(passfail_model, passfail_path)
+    load_models.clear()               # forget models cached by other tests
+    monkeypatch.setattr("src.predict.predict_student",
+                        lambda details, with_grades=False: {"grade": 8.0, "fail": True, "p_fail": 0.7})
+
+    app_file = Path(__file__).resolve().parents[1] / "app" / "app.py"
+    at = AppTest.from_file(str(app_file), default_timeout=60).run()
+    at.button[0].click().run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+
+
+def test_check_one_student_hides_smart_boxes_without_models(tmp_path, monkeypatch):
+    text = _check_one_student(monkeypatch, tmp_path, save_models=False)
+    assert not any(title in text for title in BOX_TITLES)
+
+
+def test_check_one_student_shows_three_smart_boxes_with_models(tmp_path, monkeypatch):
+    text = _check_one_student(monkeypatch, tmp_path, save_models=True)
+    assert all(title in text for title in BOX_TITLES)
+    assert "These are links in the data, not promises." in text

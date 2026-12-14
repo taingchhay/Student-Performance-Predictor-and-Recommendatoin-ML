@@ -1,8 +1,8 @@
 """Page 2 · Class overview (W2).
 
-A teacher uploads a class list and sees who needs help first. The ranking numbers
-on this page are EXAMPLES for now. Sophal connects the real ranking in W5 by
-changing one function, `rank_students()`.
+A teacher uploads a class list and sees who needs help first.
+W5 (Sophal): uploaded classes are ranked with the saved models (T19 rank_class).
+Until the models are trained (Parts 3-4), the page shows example numbers.
 
 Run the whole app with:  streamlit run app/app.py
 """
@@ -17,9 +17,18 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+# ...and `import components...` (the app folder; not `app.components`, because
+# app/app.py has the same name as the folder)
+APP_DIR = ROOT / "app"
+if str(APP_DIR) not in sys.path:
+    sys.path.insert(1, str(APP_DIR))
 
-from src.config import feature_columns, model_paths  # noqa: E402
+from components.smart_boxes import ranking_table  # noqa: E402
+from src.config import EARLY_GRADES, feature_columns, model_paths  # noqa: E402
 from src.data.split import load_processed  # noqa: E402
+from src.features.common import typical_values  # noqa: E402
+from src.features.ranking import rank_class  # noqa: E402
+from src.predict import load_models  # noqa: E402
 
 st.set_page_config(page_title="Class overview", layout="wide")
 
@@ -69,17 +78,35 @@ def example_students():
     return df.sort_values("p_fail", ascending=False, ignore_index=True)
 
 
+def models_ready(with_grades=False):
+    """True when both saved models for this version exist (Parts 3-4)."""
+    return all(path.exists() for path in model_paths(with_grades))
+
+
+def uses_grades(students):
+    """Use the mid-term models when the CSV has G1 and G2 and those models exist."""
+    return set(EARLY_GRADES) <= set(students.columns) and models_ready(True)
+
+
+@st.cache_data
+def typical_answers():
+    """Typical answer per column, used for answers the CSV does not have."""
+    return typical_values(load_processed())
+
+
 def rank_students(students):
     """Turn a class table into a ranked table with grade, chance of failing and risk.
 
-    W2: example rows when nothing is uploaded; uploaded rows are shown as they are.
-    W5 (Sophal): replace the body with
-        from src.features.ranking import rank_class
-        return rank_class(students)
+    No upload: example rows. Upload but no saved models yet: the rows unchanged.
+    Upload with saved models (W5): rank_class (T19), highest risk first.
     """
     if students is None:
         return example_students()
-    return students.reset_index(drop=True)
+    with_grades = uses_grades(students)
+    if not models_ready(with_grades):
+        return students.reset_index(drop=True)
+    grade_model, passfail_model = load_models(with_grades)
+    return rank_class(students, passfail_model, typical_answers(), grade_model)
 
 
 def summary_cards(table):
@@ -143,16 +170,22 @@ def main():
 
     st.subheader("Ranked students")
     if students is None:
-        st.caption(
-            "Example data — the real ranking connects in W5 (Sophal)."
-        )
-    else:
+        st.caption("Example data. Upload a class list to see your own students.")
+    elif "p_fail" not in table.columns:
         st.info(
-            "Your CSV was read successfully. Predictions for each student "
-            "connect in W5; for now the uploaded rows are shown unchanged."
+            "Your CSV was read successfully. Predictions appear here once the "
+            "models are trained (Parts 3-4); for now the uploaded rows are shown unchanged."
+        )
+        st.dataframe(table, width="stretch", hide_index=True)
+        return
+    else:
+        version = "mid-term (with G1, G2)" if uses_grades(students) else "early in term"
+        st.caption(
+            f"Highest risk first, {version} models. High = 50% or more, medium = 25-50%, "
+            "low = under 25%. Answers missing from the CSV use the typical answer."
         )
 
-    st.dataframe(table, width="stretch", hide_index=True)
+    ranking_table(table)
 
 
 main()
