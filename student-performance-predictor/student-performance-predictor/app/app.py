@@ -17,11 +17,23 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.predict import predict_student  # noqa: E402
+from src.predict import PredictionModelError, predict_student  # noqa: E402
 
 SUBJECTS = {"Portuguese": "portuguese", "Math": "math"}
 SCHOOLS = {"GP (Gabriel Pereira)": "GP", "MS (Mousinho da Silveira)": "MS"}
 YES_NO = {"No": "no", "Yes": "yes"}
+
+# Teacher-facing text. The raw errors mention model file paths and library
+# internals, which are not useful (or safe to expose) on this screen.
+MODELS_UNAVAILABLE = (
+    "Predictions are unavailable right now: the model files or their prepared "
+    "data are missing. Ask the project team to finish setting them up, then "
+    "try again."
+)
+MODEL_ERROR = (
+    "The saved model could not score this student. "
+    "The model files may not match this app: ask the project team to retrain them."
+)
 
 
 def yes_no(label, help_text=None):
@@ -58,7 +70,7 @@ def check_student_form():
             help="1 = <2 h, 2 = 2-5 h, 3 = 5-10 h, 4 = >10 h",
         )
         failures = st.number_input(
-            "Past class failures", min_value=0, max_value=4, value=0
+            "Past class failures", min_value=0, max_value=3, value=0
         )
     with c2:
         absences = st.number_input(
@@ -107,13 +119,45 @@ def check_student_form():
 
 
 def result_cards(result):
-    """W4: three metric cards plus the at-risk warning."""
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Predicted final grade", f"{result['grade']} / 20")
-    c2.metric("Result", "Fail" if result["fail"] else "Pass")
-    c3.metric("Chance of failing", f"{result['p_fail']:.0%}")
+    """W4: three metric cards plus the at-risk warning.
 
-    if result["p_fail"] >= 0.5:
+    The grade estimate and the pass/fail decision come from two different
+    models, so each card says which model it comes from and they are allowed to
+    disagree (e.g. a passing grade estimate with a "Fail" verdict).
+    """
+    c1, c2, c3 = st.columns(3)
+    c1.metric(
+        "Estimated final grade",
+        f"{result['grade']} / 20",
+        help=(
+            "From the grade model: the final grade (G3) it expects, out of 20. "
+            "An estimate only, and it can disagree with the pass/fail model."
+        ),
+    )
+    c2.metric(
+        "Predicted pass/fail",
+        "Fail" if result["fail"] else "Pass",
+        help=(
+            "From the pass/fail model: it predicts 'Fail' when the chance of "
+            "failing is 50% or more. This is a separate prediction from the "
+            "grade estimate, and not a decision about the student."
+        ),
+    )
+    p_fail = result["p_fail"]
+    chance = f"{p_fail:.0%}"
+    # 0.499 rounds to "50%", which would read as at-risk while p_fail < 0.5.
+    if p_fail < 0.5 and chance == "50%":
+        chance = "<50%"
+    c3.metric(
+        "Chance of failing",
+        chance,
+        help=(
+            "From the pass/fail model: how likely it thinks this student is to "
+            "fail. 50% or more gives the 'Fail' decision and the at-risk warning."
+        ),
+    )
+
+    if p_fail >= 0.5:
         st.warning("At risk: talk with this student this week.")
 
 
@@ -128,10 +172,12 @@ def main():
     if st.button("Predict", type="primary"):
         try:
             result = predict_student(details, with_grades=mid_term)
-        except FileNotFoundError as exc:
-            st.error(str(exc))
-            st.stop()
-        result_cards(result)
+        except FileNotFoundError:
+            st.error(MODELS_UNAVAILABLE)
+        except PredictionModelError:
+            st.error(MODEL_ERROR)
+        else:
+            result_cards(result)
 
 
 main()
