@@ -1,0 +1,7 @@
+task,setting,model,accuracy,precision_fail,recall_fail,f1_fail,roc_auc,mae,rmse,r2
+pass/fail,early (no G1/G2),baseline: always pass,0.78,0.0,0.0,0.0,0.5,,,
+pass/fail,early (no G1/G2),baseline: coin flip (prior),0.636,0.222,0.261,0.24,0.465,,,
+grade,early (no G1/G2),baseline: median grade,,,,,,2.713,3.755,-0.004
+pass/fail,with G1/G2,baseline: always pass,0.78,0.0,0.0,0.0,0.5,,,
+pass/fail,with G1/G2,baseline: coin flip (prior),0.622,0.22,0.283,0.248,0.48,,,
+grade,with G1/G2,baseline: median grade,,,,,,2.713,3.755,-0.004
