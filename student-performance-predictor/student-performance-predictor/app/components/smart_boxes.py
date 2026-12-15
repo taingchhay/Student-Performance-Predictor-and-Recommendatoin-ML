@@ -3,7 +3,7 @@
 The screens only need to call these functions:
 - Check one student (app/app.py, W6):  show_smart_boxes(...)
   or the 3 boxes one by one: risk_factors_box, recommendations_box, similar_students_box
-- Class overview (app/pages/class_overview.py, W5):  ranking_summary_cards, ranking_table
+- Class overview (app/pages/class_overview.py, W5):  ranking_table
 """
 import html
 
@@ -92,16 +92,6 @@ def show_smart_boxes(details, passfail_model, reference, typical):
         recommendations_box(changes)
     with right:
         similar_students_box(sentences)
-
-
-def ranking_summary_cards(ranked):
-    """Summary cards for the class overview: students, at risk (high), medium, low."""
-    counts = ranked["risk"].value_counts()
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Students", len(ranked))
-    c2.metric("At risk (high)", int(counts.get("high", 0)))
-    c3.metric("Medium risk", int(counts.get("medium", 0)))
-    c4.metric("Low risk", int(counts.get("low", 0)))
 
 
 def ranking_table(ranked):
