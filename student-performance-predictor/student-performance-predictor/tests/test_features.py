@@ -1,7 +1,6 @@
 """Tests for the Part 5 smart features. Run from the project root: pytest tests/test_features.py
 
-The data is the real processed table. TEMPORARY: the models are the practice
-models. When the saved models exist, change the `setup` fixture to use load_models().
+Uses the real processed data and the real saved models (load_models).
 """
 import sys
 from pathlib import Path
@@ -24,11 +23,24 @@ AT_RISK = {"subject": "math", "school": "MS", "studytime": 1, "failures": 2,
 @pytest.fixture(scope="module")
 def setup():
     from src.data.split import load_processed
-    from src.features.practice import practice_models
+    from src.predict import load_models
     reference = load_processed()
-    grade_model, passfail_model = practice_models(False)
+    grade_model, passfail_model = load_models(False)
     return {"reference": reference, "typical": typical_values(reference),
             "grade_model": grade_model, "passfail_model": passfail_model}
+
+
+# ---------- the saved model has the shape Part 5 needs ----------
+
+@pytest.mark.parametrize("with_grades", [False, True])
+def test_saved_passfail_model_fits_the_smart_features(with_grades):
+    """First step = preprocessing, last step = LogisticRegression (risk factors read coef_)."""
+    from sklearn.linear_model import LogisticRegression
+    from src.predict import load_models
+    _, model = load_models(with_grades)
+    assert hasattr(model, "feature_names_in_") and "subject" in model.feature_names_in_
+    assert hasattr(model.steps[0][1], "get_feature_names_out")
+    assert isinstance(model.steps[-1][1], LogisticRegression)
 
 
 # ---------- common ----------
@@ -150,17 +162,8 @@ def test_class_overview_without_models_shows_the_upload_unchanged(tmp_path, monk
     assert "p_fail" not in table.columns and len(table) == 2
 
 
-def test_class_overview_ranks_an_upload_with_models(tmp_path, monkeypatch):
+def test_class_overview_ranks_an_upload_with_models():
     import io
-    import joblib
-    from src import config
-    from src.features.practice import practice_models
-    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)   # never touch the real models/
-    grade_model, passfail_model = practice_models(False)
-    grade_path, passfail_path = config.model_paths(False)
-    joblib.dump(grade_model, grade_path)
-    joblib.dump(passfail_model, passfail_path)
-
     page = _class_overview_page()
     page.load_models.clear()          # forget models cached by other tests
     ranked = page.rank_students(page.read_upload(io.StringIO(CLASS_CSV)))
@@ -174,37 +177,34 @@ def test_class_overview_ranks_an_upload_with_models(tmp_path, monkeypatch):
 BOX_TITLES = ["Why: main risk factors", "Recommendations", "Similar students who passed usually"]
 
 
-def _check_one_student(monkeypatch, models_dir, save_models):
-    """Run app/app.py, click Predict, and return the page text."""
-    import joblib
+def _check_one_student(mid_term=False):
+    """Run app/app.py, click Predict, and return the app and the page text."""
     from streamlit.testing.v1 import AppTest
-    from src import config
     from src.predict import load_models
-    from src.features.practice import practice_models
-
-    monkeypatch.setattr(config, "MODELS_DIR", models_dir)   # never touch the real models/
-    if save_models:
-        grade_model, passfail_model = practice_models(False)
-        grade_path, passfail_path = config.model_paths(False)
-        joblib.dump(grade_model, grade_path)
-        joblib.dump(passfail_model, passfail_path)
     load_models.clear()               # forget models cached by other tests
-    monkeypatch.setattr("src.predict.predict_student",
-                        lambda details, with_grades=False: {"grade": 8.0, "fail": True, "p_fail": 0.7})
 
     app_file = Path(__file__).resolve().parents[1] / "app" / "app.py"
     at = AppTest.from_file(str(app_file), default_timeout=60).run()
+    if mid_term:
+        at.radio[0].set_value("Mid-term (with G1, G2)").run()
     at.button[0].click().run()
     assert not at.exception
-    return " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    return at, text
 
 
 def test_check_one_student_hides_smart_boxes_without_models(tmp_path, monkeypatch):
-    text = _check_one_student(monkeypatch, tmp_path, save_models=False)
+    from src import config
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)   # an empty models folder
+    monkeypatch.setattr("src.predict.predict_student",
+                        lambda details, with_grades=False: {"grade": 8.0, "fail": True, "p_fail": 0.7})
+    _, text = _check_one_student()
     assert not any(title in text for title in BOX_TITLES)
 
 
-def test_check_one_student_shows_three_smart_boxes_with_models(tmp_path, monkeypatch):
-    text = _check_one_student(monkeypatch, tmp_path, save_models=True)
+@pytest.mark.parametrize("mid_term", [False, True])
+def test_check_one_student_shows_three_smart_boxes_with_models(mid_term):
+    at, text = _check_one_student(mid_term)
+    assert len(at.metric) == 3        # Rayu's result cards, from the real models
     assert all(title in text for title in BOX_TITLES)
     assert "These are links in the data, not promises." in text

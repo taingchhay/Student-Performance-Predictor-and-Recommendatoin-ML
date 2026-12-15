@@ -1,37 +1,46 @@
 # Part 5 · Smart features: status
 
-**Owner:** Sophal Taingchhay · **Reviewer:** Samnang · **Last update:** 14 Dec 2026
+**Owner:** Sophal Taingchhay · **Reviewer:** Samnang · **Last update:** 15 Dec 2026
 
-## Progress at a glance
+**Part 5 is complete.** All features run on the team's real data and the real saved models, and both screens show them.
+
+## Progress
 
 | Task | File | Status |
 |---|---|---|
-| T19 Class risk ranking | `src/features/ranking.py` | ✅ Done (merged, PR #8) |
-| T20 Main risk factors | `src/features/explain.py` | ✅ Done (merged, PR #8) |
-| T21 What-if recommendations | `src/features/recommend.py` | ✅ Done (merged, PR #8) |
-| T22 Similar students who passed | `src/features/similar.py` | ✅ Done (merged, PR #8) |
-| Screen boxes for W5 + W6 | `app/components/smart_boxes.py` | ✅ Done (merged, PR #8) |
-| Switch to the team's real data and code | `src/features/`, tests, notebook | ✅ Done (branch `sophal/w5-class-overview`) |
-| W5 Ranking on Class overview | `app/pages/class_overview.py` | ✅ Connected (branch `sophal/w5-class-overview`). Shows real numbers as soon as the saved models exist. |
-| W6 Boxes on Check one student | `app/app.py` | ✅ Connected (branch `sophal/w5-class-overview`). The 3 boxes show under the result cards as soon as the saved models exist. |
-| Switch from practice models to saved models | tests, notebook, preview | ⏳ **Waiting** for the saved models: T14 (Rathana) and T18 (RithyReach) |
-| Delete the temporary files | `practice.py`, preview page | ⏳ **Waiting** for the same saved models |
+| T19 Class risk ranking | `src/features/ranking.py` | ✅ Done (PR #8) |
+| T20 Main risk factors | `src/features/explain.py` | ✅ Done (PR #8) |
+| T21 What-if recommendations | `src/features/recommend.py` | ✅ Done (PR #8) |
+| T22 Similar students who passed | `src/features/similar.py` | ✅ Done (PR #8) |
+| Screen boxes for W5 + W6 | `app/components/smart_boxes.py` | ✅ Done (PR #8) |
+| W5 Ranking on Class overview | `app/pages/class_overview.py` | ✅ Done (PR #12) |
+| W6 Boxes on Check one student | `app/app.py` | ✅ Done (PR #12) |
+| Use the team's real data and code | `src/features/`, tests, notebook | ✅ Done (PR #12) |
+| Switch to the real saved models | tests, notebook | ✅ Done (branch `sophal/part5-real-models`) |
+| Delete the temporary files | `practice.py`, preview page | ✅ Done (branch `sophal/part5-real-models`) |
+| E2 Test the app together, check wording | — | ⏳ Together with the team |
+| E3 Report and presentation | — | ⏳ Together with the team |
 
-**Checks:** `pytest tests` gives 66 passed, 1 skipped (all team tests). The skipped test is Rayu's, which waits for the saved models. The notebook runs top to bottom.
+**Checks:** `pytest tests` gives 70 passed (all team tests, nothing skipped). The notebook `notebooks/05_smart_features/01_smart_features.ipynb` runs top to bottom on the real models.
 
-### What changed on 14 Dec (branch `sophal/w5-class-overview`)
+### What changed on 15 Dec (branch `sophal/part5-real-models`)
 
-- **W6:** after Rayu's branch was merged, `app/app.py` got a `smart_boxes()` step under `result_cards(result)`. It shows "Why: main risk factors", "Recommendations" and "Similar students who passed usually…" for the same student and the same Early/Mid-term choice.
-  - The boxes only appear when the saved pass/fail model can be loaded. Without models, the screen is exactly as before (Rayu's result cards and error message).
-  - Tested both ways in `tests/test_features.py` with temporary models in a temporary folder. Rayu's app tests still pass.
+- **Checked the real models** (T14, T18): both pass/fail models are a `Pipeline` with preprocessing first and a balanced `LogisticRegression` last, and they keep `subject` as an input. This is exactly what Part 5 needs. A new test checks it, so a future model change can't silently break the risk factors.
+- **Tests** use `load_models()`. The W6 screen tests now run the real app end to end, with the real models, for both Early-in-term and Mid-term.
+- **Notebook** renamed from `01_smart_features_practice.ipynb` to `01_smart_features.ipynb`, and it uses `load_models()`.
+- **Deleted** `src/features/practice.py` and `app/preview_smart_features.py`. Nothing imports them any more.
 
-- **W5:** `rank_students()` on the Class overview screen now calls `rank_class` with the saved models:
-  - No upload: Samnang's example rows (as before).
-  - Upload, but no saved models yet: the rows are shown unchanged, with a note.
-  - Upload with saved models: ranked with the real models, highest risk first, shown with the ranking table from `smart_boxes.py`. If the CSV has `G1` and `G2` (and the mid-term models exist), the mid-term models are used. Otherwise the early-in-term models are used.
-  - Tested with temporary models in a temporary folder (`tests/test_features.py`), so the real `models/` folder is never touched.
-- **Real data and code:** the features, tests, notebook and preview now use `data/processed/students_clean.csv` (T05), `src/config.py` (T07) and `make_preprocessor` from `src/data/preprocess.py` (T09). My own copies are gone. Only the **models** are still practice models.
-- **Import note for the app:** import the boxes as `from components.smart_boxes import ...`, with the `app/` folder on `sys.path`. Don't use `app.components...`, because `app/app.py` has the same name as the `app/` folder and Python can pick the file instead.
+### UI clean-up (15 Dec, branch `sophal/part5-real-models`)
+
+Display only: every model, `predict()` and the ranking give the same answers as before, and all 70 tests pass.
+
+- **Theme:** `.streamlit/config.toml` (calm blue, clean font, simpler menu).
+- **Navigation:** the sidebar shows "Check one student" and "Class overview" (was "app" / "class overview").
+- **Check one student (Rayu's screen):** the form is grouped into 3 sections, the data codes are gone from the labels ("Takes paid classes (paid)" → "Takes paid extra classes"), and study time, going out and parents' education are shown in words. The values sent to `predict_student` are unchanged.
+- **Class overview (Samnang's screen):** a "How to fill in the class list" guide, and a "Medium risk" card instead of "Model used". Example data is clearly marked.
+- **Part 5 boxes:** stacked under "What may help this student"; risk factors only from answers the teacher gave (no "Subject: Math"); changes that lower the risk by less than 3 points are hidden; similar students don't repeat a recommendation; the ranking table shows only #, student, subject, risk, chance and grade.
+
+**Left for the owners to decide (behaviour, not display):** the "Plans to go to university" default (Rayu), and the 0.4 vs 0.5 threshold (team).
 
 ## How the features work
 
@@ -52,45 +61,35 @@ describe(neighbours, details)
 - **Similar students:** `NearestNeighbors` on students who passed in the **same subject** only, using the team's `make_preprocessor` fitted on those students. It gives up to 3 sentences about habits where they did better.
 - Wording: every recommendation box says **"These are links in the data, not promises."**
 
-## What is still temporary
+### Where it shows in the app (`streamlit run app/app.py`)
 
-| File | Why it is temporary |
-|---|---|
-| `src/features/practice.py` | Practice models that stand in for the saved models. Real processed data and preprocessing, but trained on all rows with no split. **Never use its numbers in the report.** |
-| `app/preview_smart_features.py` | Preview page for the boxes: `streamlit run app/preview_smart_features.py` |
-| `setup` fixture in `tests/test_features.py` | Uses the practice models (the data is already real) |
-| Notebook setup cell | Uses the practice models (the data is already real) |
+- **Check one student:** after Predict, 3 boxes under Rayu's result cards: "Why: main risk factors", "Recommendations" and "Similar students who passed usually…". They use the same Early/Mid-term choice as the cards.
+- **Class overview:** an uploaded class is ranked, highest risk first. If the CSV has `G1` and `G2`, the mid-term models are used. Otherwise the early-in-term models are used.
+- **Import note:** the app imports the boxes as `from components.smart_boxes import ...`, with the `app/` folder on `sys.path`. Don't use `app.components...`, because `app/app.py` has the same name as the `app/` folder.
 
-## What I need from teammates
+## What I used from teammates
 
-| I need | From | Task | Status |
-|---|---|---|---|
-| Processed data `data/processed/students_clean.csv` (33 columns + `subject`, `student_id`, `fail`) | Samnang | T05 | ✅ Merged |
-| `src/config.py` (paths, seed 42, `STUDENT_KEYS`) | Rayu | T07 | ✅ Merged |
-| `src/data/preprocess.py` (`make_preprocessor`) | Rayu | T09 | ✅ Merged |
-| `load_models(with_grades)` → `(grade_model, passfail_model)` in `src/predict.py` | Rayu | T10 | ✅ Merged |
-| Check one student screen `app/app.py` | Rayu | W3 | ✅ Merged |
-| Class overview screen `app/pages/class_overview.py` | Samnang | W2 | ✅ Merged |
-| **Saved pass/fail models** `models/passfail_no_grades.joblib`, `models/passfail_with_grades.joblib` | **RithyReach** | **T18** | ⏳ Not yet (T15 merged, T16 on branch `reach`, T17 and T18 not started) |
-| **Saved grade models** `models/grade_no_grades.joblib`, `models/grade_with_grades.joblib` | **Rathana** | **T14** | ⏳ Not yet (no work pushed on `AsInike`) |
+| Used | From | Task |
+|---|---|---|
+| Processed data `data/processed/students_clean.csv` | Samnang | T05 |
+| `src/config.py`, `src/data/preprocess.py` | Rayu | T07, T09 |
+| `load_models()` in `src/predict.py`, Check one student screen | Rayu | T10, W3, W4 |
+| Class overview screen | Samnang | W2 |
+| Saved grade models | Rathana | T14 |
+| Saved pass/fail models (Logistic Regression) | RithyReach | T18 |
 
-**Exact requirement for the saved pass/fail model (T18):** an sklearn `Pipeline` fitted on a pandas DataFrame (so it has `feature_names_in_`). The **first step = preprocessing** (has `get_feature_names_out`), and the **last step = `LogisticRegression`** (risk factors read its `coef_`). It must have `predict_proba`.
-**Grade model (T14):** an sklearn `Pipeline` fitted on a pandas DataFrame.
-**Please keep:** text columns as text (e.g. `"yes"/"no"`, `"math"/"portuguese"`), and the `subject` column as a model input.
-If the final pass/fail model is **not** Logistic Regression, `top_factors` will not work. Please tell me first.
+**Please keep the pass/fail model as Logistic Regression** (`top_factors` reads its `coef_`). The test `test_saved_passfail_model_fits_the_smart_features` fails if it changes.
 
-## Steps left after the saved models are merged
+## Notes for the team
 
-The screens need **no code change**: W5 and W6 switch to the real models by themselves once the `.joblib` files are in `models/`.
-
-1. **Check the screens:** run `streamlit run app/app.py`, try a few students on both pages, and check the wording.
-2. **Tests:** in the `setup` fixture of `tests/test_features.py`, replace `practice_models(False)` with `load_models(False)` (from `src.predict`). The W5/W6 screen tests can keep using practice models in a temporary folder.
-3. **Notebook:** in the setup cell, replace `practice_models` with `load_models`, then *Restart & Run All*.
-4. **Delete** `src/features/practice.py` and `app/preview_smart_features.py`. Update the W5/W6 screen tests so they save the real models (or a small model) instead, then check that nothing imports them: `grep -r practice src app tests notebooks`.
-5. **Together (E2):** test both screens with example students and check the wording.
+- **scikit-learn version:** the saved models were made with scikit-learn **1.10.0**. On a computer with an older version (e.g. 1.9.1), loading them prints an `InconsistentVersionWarning`. Everything still works and all tests pass, but the team should agree on one version (e.g. pin it in `requirements.txt`) or re-save the models with it.
+- **Form default (for E2):** on the Check one student form, "Plans to go to university" starts unticked, which means "no". Most students answer "yes", so the default student looks riskier than usual. Worth checking together in E2 (Rayu's screen).
 
 ## Notes for the report
 
-- Practice numbers in the notebook are not results. Re-run with the real models before using any output.
-- The features show links in the data, not causes. For example, `schoolsup = yes` is linked with *higher* risk (weaker students get extra support), so the what-if feature never suggests it with this data.
-- For students already near 100% risk, single changes move the risk very little. The box then shows one decimal place (e.g. 99.6% → 99.1%).
+- The features show **links in the data, not causes**. Examples from the real models:
+  - **Extra school support:** in the early-in-term model, `schoolsup = yes` goes with *higher* risk (+0.50), probably because weaker students are the ones who get support. So the what-if feature never suggests it there. In the mid-term model the link is slightly the other way (−0.11), so it can be suggested.
+  - **Weekend alcohol (`Walc`):** has a *negative* weight in both models (more alcohol goes with lower risk), which is clearly not a cause. The what-if feature only keeps changes that lower the risk, so it never suggests "drink more". This is why every box says "links in the data, not promises".
+  - **Study time:** lowers the risk in the early-in-term model (−0.21), but has almost no effect (and a slightly wrong sign, +0.07) in the mid-term model, where G1 and G2 already carry most of the information.
+- In the mid-term models, **G1 and G2 are by far the strongest risk factors**, which matches the grade models.
+- For students already near 100% risk, single changes move the risk very little (e.g. 99% → 98%). When rounding would show the same number on both sides, the box shows one decimal place.
