@@ -20,20 +20,20 @@ A web app that turns existing school data into an early warning **and** recommen
 
 ### 1. Prediction: who is at risk?
 
-| Feature | What the teacher gets |
-|---|---|
-| **Grade prediction** | Predicted final grade (0–20) with Linear Regression |
-| **Pass/fail + risk** | Pass or fail and the chance of failing, with Logistic Regression |
-| **Early warning mode** | Works early in the term, without the 1st and 2nd period grades |
+| Feature                      | What the teacher gets                                            |
+| ---------------------------- | ---------------------------------------------------------------- |
+| **Grade prediction**   | Predicted final grade (0–20) with Linear Regression             |
+| **Pass/fail + risk**   | Pass or fail and the chance of failing, with Logistic Regression |
+| **Early warning mode** | Works early in the term, without the 1st and 2nd period grades   |
 
 ### 2. Recommendation: what can help?
 
-| Feature | What the teacher gets |
-|---|---|
-| **Who to help first** | Upload a class list; students are ranked from highest to lowest risk |
-| **Why at risk** | The main risk factors for one student, for example "past failed classes: 1" |
-| **What-if recommendations** | Changes linked with lower risk, for example "study time 1 → 3: risk 68% → 49%" |
-| **Similar students who passed** | What similar students in the same subject did differently (KNN) |
+| Feature                               | What the teacher gets                                                            |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| **Who to help first**           | Upload a class list; students are ranked from highest to lowest risk             |
+| **Why at risk**                 | The main risk factors for one student, for example "past failed classes: 1"      |
+| **What-if recommendations**     | Changes linked with lower risk, for example "study time 1 → 3: risk 68% → 49%" |
+| **Similar students who passed** | What similar students in the same subject did differently (KNN)                  |
 
 > A prediction is a reason to talk with a student, not a final decision. Recommendations show links in the data, not promises.
 
@@ -77,13 +77,13 @@ Full map: [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) · Tasks: [`d
 
 ## Team
 
-| Part | Member |
-|---|---|
-| 1 · Study the data | Tep Samnang |
-| 2 · Prepare the data | Choeng Rayu |
-| 3 · Grade model | Rathana Asinike |
-| 4 · Pass/fail model | Ly RithyReach |
-| 5 · Smart features | Sophal Taingchhay |
+| Part                  | Member            |
+| --------------------- | ----------------- |
+| 1 · Study the data   | Tep Samnang       |
+| 2 · Prepare the data | Choeng Rayu       |
+| 3 · Grade model      | Rathana Asinike   |
+| 4 · Pass/fail model  | Ly RithyReach     |
+| 5 · Smart features   | Sophal Taingchhay |
 
 ## Limitations
 
