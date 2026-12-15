@@ -100,13 +100,17 @@ def _test_scores_grade(model, X_train, y_train, X_test, y_test):
 
 
 def _saved_model(with_grades, index):
-    """The saved model at `index` (0 = grade, 1 = pass/fail), or None if missing."""
-    paths = model_paths(with_grades)
-    if not all(path.exists() for path in paths):
+    """The saved model at `index` (0 = grade, 1 = pass/fail), or None if missing.
+
+    Each task is checked on its own file, so the grade rows still appear while
+    the pass/fail models are not trained yet (and the other way round).
+    """
+    path = model_paths(with_grades)[index]
+    if not path.exists():
         return None
     import joblib
 
-    return joblib.load(paths[index])
+    return joblib.load(path)
 
 
 def _rows(task, setting, candidates, X_train, X_test, y_train, y_test, folds, scorers):
@@ -198,10 +202,15 @@ if __name__ == "__main__":
     pd.set_option("display.width", 200)
     pd.set_option("display.max_columns", 30)
     print(table.to_string(index=False))
-    trained = all(p.exists() for with_grades in (False, True) for p in model_paths(with_grades))
-    if not trained:
+    missing = [
+        p.name
+        for with_grades in (False, True)
+        for p in model_paths(with_grades)
+        if not p.exists()
+    ]
+    if missing:
         print(
-            "\nNote: saved models are missing, so only baselines are shown. "
-            "Model rows appear after Parts 3-4 run src/models/train_*.py."
+            "\nNote: these saved models are missing, so those rows show baselines "
+            "only: " + ", ".join(missing)
         )
     print(f"\nwrote {REPORTS_RESULTS / 'results_table.csv'}")
