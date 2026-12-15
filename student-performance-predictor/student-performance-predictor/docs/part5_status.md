@@ -30,6 +30,18 @@
 - **Notebook** renamed from `01_smart_features_practice.ipynb` to `01_smart_features.ipynb`, and it uses `load_models()`.
 - **Deleted** `src/features/practice.py` and `app/preview_smart_features.py`. Nothing imports them any more.
 
+### UI clean-up (15 Dec, branch `sophal/part5-real-models`)
+
+Display only: every model, `predict()` and the ranking give the same answers as before, and all 70 tests pass.
+
+- **Theme:** `.streamlit/config.toml` (calm blue, clean font, simpler menu).
+- **Navigation:** the sidebar shows "Check one student" and "Class overview" (was "app" / "class overview").
+- **Check one student (Rayu's screen):** the form is grouped into 3 sections, the data codes are gone from the labels ("Takes paid classes (paid)" → "Takes paid extra classes"), and study time, going out and parents' education are shown in words. The values sent to `predict_student` are unchanged.
+- **Class overview (Samnang's screen):** a "How to fill in the class list" guide, and a "Medium risk" card instead of "Model used". Example data is clearly marked.
+- **Part 5 boxes:** stacked under "What may help this student"; risk factors only from answers the teacher gave (no "Subject: Math"); changes that lower the risk by less than 3 points are hidden; similar students don't repeat a recommendation; the ranking table shows only #, student, subject, risk, chance and grade.
+
+**Left for the owners to decide (behaviour, not display):** the "Plans to go to university" default (Rayu), and the 0.4 vs 0.5 threshold (team).
+
 ## How the features work
 
 None of the features loads anything. Each one **receives** what it needs:

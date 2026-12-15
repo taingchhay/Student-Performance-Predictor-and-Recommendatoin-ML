@@ -47,14 +47,17 @@ def similar_passed(details, reference, typical, k=5):
     return neighbours.reset_index(drop=True)
 
 
-def describe(neighbours, details, typical=None, max_sentences=3):
+def describe(neighbours, details, typical=None, max_sentences=3, skip=()):
     """2-3 plain sentences about habits where the similar students did better.
 
     Each sentence completes "Similar students who passed usually ...".
     Answers the teacher did not give are skipped, unless `typical` is passed.
+    `skip`: habits (column names) to leave out, e.g. ones already recommended.
     """
     found = []   # (how big the difference is, sentence)
     for col, better in HABITS.items():
+        if col in skip:
+            continue
         if col in details:
             mine = details[col]
         elif typical is not None and col in typical:

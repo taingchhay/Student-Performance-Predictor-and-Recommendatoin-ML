@@ -1,0 +1,14 @@
+# Look of the web app (colours and font only). Streamlit reads this file when
+# the app is started from the project folder:  streamlit run app/app.py
+
+[theme]
+primaryColor = "#2563EB"
+font = "sans serif"
+baseRadius = "medium"
+
+[client]
+# Hide the developer menu items teachers don't need
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

@@ -34,6 +34,26 @@ st.set_page_config(page_title="Class overview", layout="wide")
 
 AT_RISK = 0.5  # chance of failing that counts as "at risk" (same rule as T19)
 
+# Help text for teachers filling in the class list (display only)
+HOW_TO_FILL = """
+**Needed:** `subject` — write `math` or `portuguese`.
+**Recommended:** `name` (or `id`), so you know who is who. Without it, students are shown as "Row 1", "Row 2", …
+
+**Useful columns** (all others are optional; a missing answer uses a typical student's answer):
+
+| Column | What to write |
+|---|---|
+| `failures` | Past class failures, 0-3 |
+| `absences` | Number of absences |
+| `studytime` | Weekly study time: 1 = less than 2 h, 2 = 2-5 h, 3 = 5-10 h, 4 = more than 10 h |
+| `goout` | Going out with friends: 1 (very low) to 5 (very high) |
+| `higher` | Plans to go to university: `yes` or `no` |
+| `G1`, `G2` | 1st and 2nd period grades, 0-20 (mid-term only: then the more accurate models are used) |
+
+The template has every column the model can use; delete the ones you don't know.
+Columns can be separated by `;` or `,`.
+"""
+
 
 def risk_label(p_fail):
     """T19 labels: high >= 50%, medium 25-50%, low < 25%."""
@@ -110,32 +130,22 @@ def rank_students(students):
 
 
 def summary_cards(table):
-    """Three cards: number of students, number at risk, model used."""
+    """Three cards: number of students, number at risk (high), number at medium risk."""
     c1, c2, c3 = st.columns(3)
     c1.metric("Students", len(table))
 
     if "p_fail" in table.columns:
         at_risk = int((table["p_fail"] >= AT_RISK).sum())
         share = f"{at_risk / len(table):.0%} of the class" if len(table) else None
-        c2.metric("At risk", at_risk, delta=share, delta_color="off")
-    else:
         c2.metric(
-            "At risk",
-            "—",
-            help="The real ranking connects in W5 (Sophal), once models are trained.",
+            "At risk", at_risk, delta=share, delta_color="off",
+            help="Chance of failing 50% or more. Talk with these students first.",
         )
-
-    grade_model, passfail_model = model_paths(False)
-    trained = grade_model.exists() and passfail_model.exists()
-    c3.metric(
-        "Model used",
-        "Linear Regression + Logistic Regression",
-        help=(
-            "Models are trained (Parts 3-4)."
-            if trained
-            else "Models are not trained yet (Parts 3-4); the table shows example numbers."
-        ),
-    )
+        medium = int((table["risk"] == "medium").sum()) if "risk" in table.columns else 0
+        c3.metric("Medium risk", medium, help="Chance of failing 25-50%. Keep an eye on them.")
+    else:
+        c2.metric("At risk", "—", help="Shown once the models can score the class.")
+        c3.metric("Medium risk", "—", help="Shown once the models can score the class.")
 
 
 def main():
@@ -155,7 +165,10 @@ def main():
             data=template_csv(),
             file_name="class_template.csv",
             mime="text/csv",
+            width="stretch",
         )
+    with st.expander("How to fill in the class list"):
+        st.markdown(HOW_TO_FILL)
 
     students = None
     if uploaded is not None:
@@ -170,7 +183,7 @@ def main():
 
     st.subheader("Ranked students")
     if students is None:
-        st.caption("Example data. Upload a class list to see your own students.")
+        st.info("These are example students. Upload your class list to see your own students.")
     elif "p_fail" not in table.columns:
         st.info(
             "Your CSV was read successfully. Predictions appear here once the "
@@ -181,8 +194,9 @@ def main():
     else:
         version = "mid-term (with G1, G2)" if uses_grades(students) else "early in term"
         st.caption(
-            f"Highest risk first, {version} models. High = 50% or more, medium = 25-50%, "
-            "low = under 25%. Answers missing from the CSV use the typical answer."
+            f"Highest risk first, {version} models. 🔴 High = 50% or more, "
+            "🟠 medium = 25-50%, 🟢 low = under 25%. "
+            "Answers missing from the CSV use a typical student's answer."
         )
 
     ranking_table(table)

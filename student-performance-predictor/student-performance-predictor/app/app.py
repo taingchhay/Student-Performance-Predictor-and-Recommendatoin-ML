@@ -24,12 +24,20 @@ if str(APP_DIR) not in sys.path:
 
 from components.smart_boxes import show_smart_boxes  # noqa: E402
 from src.data.split import load_processed  # noqa: E402
-from src.features.common import typical_values  # noqa: E402
+from src.features.common import VALUE_WORDS, typical_values  # noqa: E402
 from src.predict import PredictionModelError, load_models, predict_student  # noqa: E402
 
 SUBJECTS = {"Portuguese": "portuguese", "Math": "math"}
 SCHOOLS = {"GP (Gabriel Pereira)": "GP", "MS (Mousinho da Silveira)": "MS"}
 YES_NO = {"No": "no", "Yes": "yes"}
+
+# Plain words shown on the form. Display only: the values sent to the model
+# stay the same (e.g. study time is still 1-4).
+TERM_WORDS = {
+    "Early in term (no G1, G2)": "Start of term (no grades yet)",
+    "Mid-term (with G1, G2)": "Mid-term (I have the 1st and 2nd period grades)",
+}
+GOOUT_WORDS = {1: "1 · very low", 2: "2 · low", 3: "3 · medium", 4: "4 · high", 5: "5 · very high"}
 
 # Teacher-facing text. The raw errors mention model file paths and library
 # internals, which are not useful (or safe to expose) on this screen.
@@ -51,12 +59,11 @@ def yes_no(label, help_text=None):
 
 def check_student_form():
     """W3: the form. Returns the details dict and whether mid-term models are used."""
-    st.subheader("Student details")
-
     mid_term = (
         st.radio(
-            "When in the term?",
+            "When are you checking?",
             ["Early in term (no G1, G2)", "Mid-term (with G1, G2)"],
+            format_func=TERM_WORDS.get,
             horizontal=True,
             help=(
                 "Early in term uses only background information. "
@@ -65,42 +72,59 @@ def check_student_form():
         )
         == "Mid-term (with G1, G2)"
     )
-    subject = st.selectbox("Subject", list(SUBJECTS))
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        school = st.selectbox("School", list(SCHOOLS))
-        age = st.number_input("Age", min_value=15, max_value=22, value=17)
-        studytime = st.select_slider(
-            "Weekly study time",
-            options=[1, 2, 3, 4],
-            value=2,
-            help="1 = <2 h, 2 = 2-5 h, 3 = 5-10 h, 4 = >10 h",
-        )
-        failures = st.number_input(
-            "Past class failures", min_value=0, max_value=3, value=0
-        )
-    with c2:
-        absences = st.number_input(
-            "Absences this year", min_value=0, max_value=93, value=4
-        )
-        goout = st.select_slider(
-            "Goes out with friends",
-            options=[1, 2, 3, 4, 5],
-            value=3,
-            help="1 = very low, 5 = very high",
-        )
-        medu = st.select_slider(
-            "Mother's education", options=[0, 1, 2, 3, 4], value=2
-        )
-        fedu = st.select_slider(
-            "Father's education", options=[0, 1, 2, 3, 4], value=2
-        )
-    with c3:
-        higher = yes_no("Plans to go to university (higher)")
-        internet = yes_no("Internet at home")
-        paid = yes_no("Takes paid classes (paid)")
-        schoolsup = yes_no("Extra school support (schoolsup)")
+    with st.container(border=True):
+        st.markdown("**About the student**")
+        c1, c2, c3 = st.columns(3)
+        subject = c1.selectbox("Subject", list(SUBJECTS))
+        school = c2.selectbox("School", list(SCHOOLS))
+        age = c3.number_input("Age", min_value=15, max_value=22, value=17)
+
+    with st.container(border=True):
+        st.markdown("**School record and habits**")
+        c1, c2 = st.columns(2)
+        with c1:
+            failures = st.number_input(
+                "Past class failures", min_value=0, max_value=3, value=0
+            )
+            studytime = st.select_slider(
+                "Weekly study time",
+                options=[1, 2, 3, 4],
+                value=2,
+                format_func=VALUE_WORDS["studytime"].get,
+            )
+        with c2:
+            absences = st.number_input(
+                "Absences this year", min_value=0, max_value=93, value=4
+            )
+            goout = st.select_slider(
+                "Goes out with friends",
+                options=[1, 2, 3, 4, 5],
+                value=3,
+                format_func=GOOUT_WORDS.get,
+            )
+
+    with st.container(border=True):
+        st.markdown("**Family and support**")
+        c1, c2 = st.columns(2)
+        with c1:
+            medu = st.select_slider(
+                "Mother's education",
+                options=[0, 1, 2, 3, 4],
+                value=2,
+                format_func=VALUE_WORDS["Medu"].get,
+            )
+            fedu = st.select_slider(
+                "Father's education",
+                options=[0, 1, 2, 3, 4],
+                value=2,
+                format_func=VALUE_WORDS["Fedu"].get,
+            )
+        with c2:
+            higher = yes_no("Plans to go to university")
+            internet = yes_no("Internet at home")
+            paid = yes_no("Takes paid extra classes")
+            schoolsup = yes_no("Gets extra school support")
 
     details = {
         "school": SCHOOLS[school],
@@ -119,9 +143,11 @@ def check_student_form():
     }
 
     if mid_term:
-        g1, g2 = st.columns(2)
-        details["G1"] = g1.slider("G1 (first grade)", 0, 20, 11)
-        details["G2"] = g2.slider("G2 (second grade)", 0, 20, 11)
+        with st.container(border=True):
+            st.markdown("**Grades so far (0-20)**")
+            g1, g2 = st.columns(2)
+            details["G1"] = g1.slider("1st period grade (G1)", 0, 20, 11)
+            details["G2"] = g2.slider("2nd period grade (G2)", 0, 20, 11)
 
     return details, mid_term
 
@@ -187,19 +213,22 @@ def smart_boxes(details, mid_term):
     except (FileNotFoundError, PredictionModelError):
         return
     reference, typical = reference_data()
-    st.divider()
     show_smart_boxes(details, passfail_model, reference, typical)
 
 
 def main():
-    st.title("Student Performance Predictor")
+    st.title("Check one student")
     st.caption(
         "A prediction is a signal for the teacher, never a decision about a student."
+    )
+    st.write(
+        "Fill in what you know about the student and press **Predict**. "
+        "Questions not on this form use a typical student's answer."
     )
 
     details, mid_term = check_student_form()
 
-    if st.button("Predict", type="primary"):
+    if st.button("Predict", type="primary", width="stretch"):
         try:
             result = predict_student(details, with_grades=mid_term)
         except FileNotFoundError:
@@ -207,8 +236,17 @@ def main():
         except PredictionModelError:
             st.error(MODEL_ERROR)
         else:
+            st.subheader("Result")
             result_cards(result)
             smart_boxes(details, mid_term)
 
 
-main()
+# Sidebar navigation with clear page names (W1 structure: the same two pages)
+navigation = st.navigation(
+    [
+        st.Page(main, title="Check one student", icon="🎓", default=True),
+        st.Page("pages/class_overview.py", title="Class overview", icon="📋"),
+    ]
+)
+st.sidebar.caption("Student Performance Predictor · early warning for teachers")
+navigation.run()
